@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VR Box Fist Arena</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070b12;color:#fff;font-family:system-ui,Arial;touch-action:none}canvas{display:block;width:100vw;height:100vh}#help{position:fixed;top:10px;right:10px;left:10px;background:#101a28dd;border:1px solid #33465f;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;max-width:560px;z-index:2}#help b{color:#7de2ff}#start{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#19a7d5;color:#00131b;border:0;border-radius:14px;padding:13px 20px;font-weight:800;font-size:16px;z-index:3}#status{position:fixed;bottom:10px;right:10px;font-size:12px;color:#b8c7d9;z-index:2} </style>
+</head><body>
+<canvas id="game"></canvas>
+<div id="help"><b>VR BOX • FIST ARENA</b><br>وصّل دراع PS4/PS5 بالبلوتوث ثم اضغط «ابدأ VR».<br>العصا اليسرى: حركة • □: ضربة شمال • O/○: ضربة يمين • △: إعادة الجولة.<br>حط الموبايل أفقيًا داخل النظارة. حرّك رأسك لتغيير اتجاه النظر.</div>
+<button id="start">ابدأ VR</button><div id="status">بانتظار دراع البلايستيشن…</div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d'),status=document.getElementById('status');let W,H,dpr,started=false,ori=0,pitch=0,moveX=0,moveZ=0,look=0,health=100,enemy=100,hitL=0,hitR=0,step=0,last=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function roundRect(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
+function drawEye(x,w,eye){ctx.save();ctx.beginPath();ctx.rect(x,0,w,H);ctx.clip();let horizon=H*.48+pitch*H*.08;let yaw=look+ori*.7;
+let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#08111f');sky.addColorStop(.62,'#273c52');sky.addColorStop(1,'#111923');ctx.fillStyle=sky;ctx.fillRect(x,0,w,H);
+// distant arena and floor
+ctx.fillStyle='#17232e';ctx.fillRect(x,horizon,w,H-horizon);
+ctx.strokeStyle='#435568';ctx.lineWidth=1;for(let i=-8;i<=8;i++){let xx=x+w/2+(i-yaw*2)*w*.13;ctx.beginPath();ctx.moveTo(xx,horizon);ctx.lineTo(x+w/2+(i-yaw*2)*w*.8,H);ctx.stroke()}
+for(let j=1;j<9;j++){let yy=horizon+(H-horizon)*Math.pow(j/9,1.7);ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w,yy);ctx.stroke()}
+// pillars
+for(let k=0;k<5;k++){let px=x+w*(.1+k*.2)-yaw*13;ctx.fillStyle='#263747';ctx.fillRect(px,horizon-100,w*.035,100);ctx.fillStyle='#42586b';ctx.fillRect(px-3,horizon-100,w*.035+6,8)}
+// opponent, slight eye parallax
+let ex=x+w*.5-yaw*10+(eye?3:-3),ey=horizon+55,scale=Math.max(.7,1+moveZ*.05);
+ctx.save();ctx.translate(ex,ey);ctx.scale(scale,scale);
+// shadow
+ctx.fillStyle='#080d13aa';ctx.beginPath();ctx.ellipse(0,140,55,13,0,0,Math.PI*2);ctx.fill();
+// legs/body/head (non-graphic cartoon realistic silhouette)
+ctx.fillStyle='#27394b';ctx.fillRect(-28,50,22,88);ctx.fillRect(7,50,22,88);ctx.fillStyle='#344b60';ctx.fillRect(-38,-8,76,75);ctx.fillStyle='#b98565';ctx.beginPath();ctx.arc(0,-37,26,0,Math.PI*2);ctx.fill();ctx.fillStyle='#182431';ctx.fillRect(-27,-53,54,17);
+// guard arms
+ctx.strokeStyle='#b98565';ctx.lineWidth=17;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-32,5);ctx.lineTo(-48,37);ctx.lineTo(-34,52);ctx.moveTo(32,5);ctx.lineTo(48,37);ctx.lineTo(34,52);ctx.stroke();
+ctx.restore();
+// hands
+function fist(side,power){let bx=x+w*(side<0?.32:.68),by=H*.76,forward=power*70;bx+=side*power*28;by-=forward;let s=w*.085*(1+power*.25);ctx.save();ctx.translate(bx,by);ctx.rotate(side*(.16+power*.25));let grad=ctx.createLinearGradient(-s,-s,s,s);grad.addColorStop(0,'#ffd0a7');grad.addColorStop(1,'#a96848');ctx.fillStyle=grad;ctx.strokeStyle='#633e31';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,s*1.05,s*.8,0,0,Math.PI*2);ctx.fill();ctx.stroke();for(let n=0;n<4;n++){roundRect(-s*.72+n*s*.42,-s*.48,s*.36,s*.55,5,'#f2b98e','#754a38')}roundRect(-s*.65,s*.08,s*.62,s*.48,6,'#d9966b','#754a38');ctx.restore()}
+fist(-1,hitL);fist(1,hitR);
+// center reticle
+ctx.strokeStyle='#cbeeffaa';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x+w/2,H*.48,8,0,Math.PI*2);ctx.moveTo(x+w/2-13,H*.48);ctx.lineTo(x+w/2-5,H*.48);ctx.moveTo(x+w/2+5,H*.48);ctx.lineTo(x+w/2+13,H*.48);ctx.stroke();
+ctx.restore()}
+function render(){ctx.clearRect(0,0,W,H);let gap=4,eyeW=(W-gap)/2;drawEye(0,eyeW,0);drawEye(eyeW+gap,eyeW,1);ctx.fillStyle='#05080d';ctx.fillRect(eyeW,0,gap,H);if(!started){ctx.fillStyle='#ffffffbb';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText('اضغط ابدأ ثم انظر حولك',W/2,H*.9)}}
+function getPad(){let pads=navigator.getGamepads?navigator.getGamepads():[];return [...pads].find(p=>p&&p.connected)}
+let prev={x:false,o:false,tri:false};function update(t){let dt=Math.min(.05,(t-last)/1000||.016);last=t;let p=getPad();moveX=moveZ=0;let xbtn=false,obtn=false,tri=false;
+if(p){let a=p.axes||[];moveX=Math.abs(a[0]||0)>.15?a[0]:0;moveZ=Math.abs(a[1]||0)>.15?a[1]:0;look+=(Math.abs(a[2]||0)>.2?(a[2]||0)*dt*1.4:0);xbtn=!!(p.buttons[2]&&p.buttons[2].pressed);obtn=!!(p.buttons[1]&&p.buttons[1].pressed);tri=!!(p.buttons[3]&&p.buttons[3].pressed);status.textContent='الدراع متصل • □ ضربة شمال • ○ ضربة يمين'}else status.textContent='وصّل دراع البلايستيشن من إعدادات Bluetooth';
+if(xbtn&&!prev.x){hitL=1;enemy=Math.max(0,enemy-8)}if(obtn&&!prev.o){hitR=1;enemy=Math.max(0,enemy-8)}if(tri&&!prev.tri){enemy=100;health=100}prev={x:xbtn,o:obtn,tri};hitL=Math.max(0,hitL-dt*3.2);hitR=Math.max(0,hitR-dt*3.2);look+=moveX*dt*.25;step+=dt*(Math.abs(moveZ)+Math.abs(moveX));render();requestAnimationFrame(update)}
+addEventListener('deviceorientation',e=>{if(e.gamma!=null){ori=Math.max(-1,Math.min(1,e.gamma/35));pitch=Math.max(-1,Math.min(1,(e.beta-45)/50))}});
+document.getElementById('start').onclick=()=>{started=true;document.getElementById('help').style.display='none';document.getElementById('start').style.display='none';if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});requestAnimationFrame(update)};
+addEventListener('gamepadconnected',()=>status.textContent='تم توصيل دراع البلايستيشن!');render();
+</script></body></html>
